@@ -9,8 +9,16 @@ workflows:
     scripts:
       - name: 安装 npm 依赖
         script: npm ci --no-audit --no-fund
-      - name: 同步网页资源并安装 Pods
+      - name: 同步网页资源
         script: npx cap sync ios
+      - name: 安装 CocoaPods
+        script: |
+          cd ios/App
+          pod install
+      - name: 检查工程 Scheme
+        script: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -list
       - name: 编译未签名 App 并打包 IPA
         script: |
           set -o pipefail
@@ -22,8 +30,11 @@ workflows:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/dd" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -n 80
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ENTITLEMENTS_REQUIRED=NO \
+            build 2>&1 | tee "$CM_BUILD_DIR/xcodebuild.log" | tail -n 120
           APP_PATH="$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/App.app"
           test -d "$APP_PATH" || { echo "App.app 未生成"; exit 1; }
           mkdir -p Payload
@@ -32,3 +43,4 @@ workflows:
           ls -lh "$CM_BUILD_DIR/xiaozhangben-unsigned.ipa"
     artifacts:
       - xiaozhangben-unsigned.ipa
+      - xcodebuild.log
