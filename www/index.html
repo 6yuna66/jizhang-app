@@ -680,9 +680,35 @@ function delPending(id){
 
 /* ================= 语音记账 ================= */
 var voiceCtl={listening:false,starting:false,text:'',listener:null,plugin:null};
+var speechProxy=null;
 function speechPlugin(){
-  if(!IS_NATIVE||!window.Capacitor||!window.Capacitor.Plugins)return null;
-  return window.Capacitor.Plugins.SpeechRecognition||null;
+  if(!IS_NATIVE||!window.Capacitor)return null;
+  if(speechProxy)return speechProxy;
+  var C=window.Capacitor;
+  try{
+    if(C.registerPlugin){speechProxy=C.registerPlugin('SpeechRecognition');return speechProxy}
+  }catch(e){speechProxy=null}
+  speechProxy=(C.Plugins&&C.Plugins.SpeechRecognition)||null;
+  return speechProxy;
+}
+function attachVoiceListener(sp,handler){
+  return new Promise(function(resolve){
+    var settled=false;
+    function done(handle){
+      if(settled)return;
+      settled=true;
+      voiceCtl.listener=(handle&&typeof handle.remove==='function')?handle:null;
+      resolve();
+    }
+    try{
+      var ret=sp.addListener('partialResults',handler);
+      if(ret&&typeof ret.then==='function'){
+        ret.then(done,function(){done(null)});
+      }else{
+        done(ret);
+      }
+    }catch(e){done(null)}
+  });
 }
 function openVoiceSheet(){
   var sp=speechPlugin();
@@ -733,15 +759,14 @@ function startVoiceRecognition(){
     return sp.available?sp.available():{available:true};
   }).then(function(av){
     if(av&&av.available===false)throw new Error('这台 iPhone 当前不可用语音识别');
-    if(sp.removeAllListeners)return sp.removeAllListeners().catch(function(){});
+    if(sp.removeAllListeners)return Promise.resolve(sp.removeAllListeners()).catch(function(){});
   }).then(function(){
-    if(sp.addListener){
-      return sp.addListener('partialResults',function(data){
-        var matches=data&&data.matches?data.matches:[];
-        var text=matches.filter(Boolean).join(' ').trim();
-        if(text){voiceCtl.text=text;voiceUpdate()}
-      }).then(function(h){voiceCtl.listener=h},function(){});
-    }
+    if(!sp.addListener)return;
+    return attachVoiceListener(sp,function(data){
+      var matches=data&&data.matches?data.matches:[];
+      var text=matches.filter(Boolean).join(' ').trim();
+      if(text){voiceCtl.text=text;voiceUpdate()}
+    });
   }).then(function(){
     voiceCtl.starting=false;voiceCtl.listening=true;voiceUpdate();
     return sp.start({language:'zh-CN',maxResults:5,partialResults:true,popup:false,prompt:'请说出金额、分类和备注'});
@@ -755,8 +780,12 @@ function startVoiceRecognition(){
 function stopVoiceRecognition(fill){
   var sp=voiceCtl.plugin;
   voiceCtl.listening=false;voiceCtl.starting=false;
-  if(sp&&sp.stop){try{sp.stop().catch(function(){})}catch(e){}}
-  if(voiceCtl.listener&&voiceCtl.listener.remove){try{voiceCtl.listener.remove()}catch(e){}}
+  if(sp&&sp.stop){try{Promise.resolve(sp.stop()).catch(function(){})}catch(e){}}
+  if(voiceCtl.listener&&voiceCtl.listener.remove){
+    try{voiceCtl.listener.remove()}catch(e){}
+  }else if(sp&&sp.removeAllListeners){
+    try{Promise.resolve(sp.removeAllListeners()).catch(function(){})}catch(e){}
+  }
   voiceCtl.listener=null;
   if(fill)fillVoiceResult();else voiceUpdate();
 }
