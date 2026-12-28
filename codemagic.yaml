@@ -1,0 +1,34 @@
+workflows:
+  ios-unsigned:
+    name: iOS 未签名 IPA（免费 Apple ID 自签用）
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      node: 20
+      xcode: latest
+    scripts:
+      - name: 安装 npm 依赖
+        script: npm ci --no-audit --no-fund
+      - name: 同步网页资源并安装 Pods
+        script: npx cap sync ios
+      - name: 编译未签名 App 并打包 IPA
+        script: |
+          set -o pipefail
+          cd ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 80
+          APP_PATH="$CM_BUILD_DIR/dd/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH" || { echo "App.app 未生成"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry "$CM_BUILD_DIR/xiaozhangben-unsigned.ipa" Payload
+          ls -lh "$CM_BUILD_DIR/xiaozhangben-unsigned.ipa"
+    artifacts:
+      - xiaozhangben-unsigned.ipa
