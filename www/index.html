@@ -701,14 +701,28 @@ function attachVoiceListener(sp,handler){
       resolve();
     }
     try{
-      var ret=sp.addListener('partialResults',handler);
-      if(ret&&typeof ret.then==='function'){
-        ret.then(done,function(){done(null)});
-      }else{
-        done(ret);
+      if(sp&&typeof sp.addListener==='function'){
+        var ret=sp.addListener('partialResults',handler);
+        if(ret&&typeof ret.then==='function'){
+          ret.then(done,function(){attachViaBridge(handler,done)});
+        }else{
+          done(ret);
+        }
+        return;
       }
-    }catch(e){done(null)}
+    }catch(e){}
+    attachViaBridge(handler,done);
   });
+}
+function attachViaBridge(handler,done){
+  var C=window.Capacitor;
+  try{
+    if(C&&typeof C.addListener==='function'){
+      done(C.addListener('SpeechRecognition','partialResults',handler));
+      return;
+    }
+  }catch(e){}
+  done(null);
 }
 function openVoiceSheet(){
   var sp=speechPlugin();
