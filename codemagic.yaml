@@ -5,7 +5,9 @@ workflows:
     max_build_duration: 40
     environment:
       node: 20
-      xcode: latest
+      # iOS 27 SDK 强制 UIScene 生命周期；当前 Capacitor 7 工程仍为旧生命周期。
+      # 在完成 SceneDelegate 迁移前，使用 Xcode 26 SDK 出包，可在 iOS 27 设备运行。
+      xcode: 26.5
     scripts:
       - name: 安装 npm 依赖
         script: npm ci --no-audit --no-fund
@@ -15,8 +17,9 @@ workflows:
         script: |
           cd ios/App
           pod install
-      - name: 检查工程 Scheme
+      - name: 检查 Xcode 版本和工程 Scheme
         script: |
+          xcodebuild -version
           cd ios/App
           xcodebuild -workspace App.xcworkspace -list
       - name: 编译未签名 App 并打包 IPA
