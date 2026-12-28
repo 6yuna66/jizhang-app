@@ -165,6 +165,14 @@ main{padding:2px 12px 0}
 .inc-fields input{max-width:110px}
 .toast{position:fixed;left:50%;bottom:160px;transform:translateX(-50%) translateY(10px);background:rgba(25,30,48,.88);color:#fff;padding:9px 18px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:86vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.voice-box{text-align:center;padding:8px 4px 2px}
+.voice-mic{width:88px;height:88px;border-radius:50%;margin:10px auto 14px;display:flex;align-items:center;justify-content:center;font-size:38px;background:#EAF0FF;color:var(--blue);border:1px solid #C9D8FF;user-select:none}
+.voice-mic.listening{background:#FFF1F0;color:#D8382C;border-color:#FFD0CC;animation:voicePulse 1.3s ease-in-out infinite}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(216,56,44,.18)}50%{box-shadow:0 0 0 13px rgba(216,56,44,0)}}
+.voice-text{min-height:72px;background:#F4F6FB;border-radius:14px;padding:13px 14px;text-align:left;font-size:15px;line-height:1.6;color:#1B1F2A;margin-bottom:12px;word-break:break-all}
+.voice-hint{font-size:13px;color:#7A8194;line-height:1.7;text-align:left;margin:0 2px 12px}
+.voice-actions{display:flex;gap:10px}
+.voice-actions .btn[disabled]{opacity:.45}
 </style>
 </head>
 <body>
@@ -290,7 +298,7 @@ function render(){
   // 快捷输入条
   var qb=document.getElementById('quickbar');
   if(ui.tab==='home'||ui.tab==='detail'){
-    qb.innerHTML='<div class="inner"><span class="ph" onclick="toast(\'输入口在「+」里，语音走快捷指令「记账-语音」\')">猜你想问：'+(ui.tab==='home'?'大额支出有哪些':'分析消费性格')+'</span><button class="qbtn" onclick="openVoiceSheet()">🎤</button><button class="qbtn plus" onclick="openAdd()" style="color:#fff;font-size:22px">＋</button></div>';
+    qb.innerHTML='<div class="inner"><span class="ph" onclick="openVoiceSheet()">点麦克风可直接说账单，也可以点＋手动记</span><button class="qbtn" onclick="openVoiceSheet()">🎤</button><button class="qbtn plus" onclick="openAdd()" style="color:#fff;font-size:22px">＋</button></div>';
     qb.style.display='block';
   }else{qb.style.display='none';qb.innerHTML='';}
   // 底部导航
@@ -530,7 +538,7 @@ function viewMe(){
       '<div class="addcat"><input id="newcatIcon" placeholder="图标" maxlength="4" style="max-width:64px;text-align:center"><input id="newcatName" placeholder="新增分类名"><button onclick="addCat()">添加</button></div>'+
     '</div>'+
     '<div class="card help"><b style="font-size:15px;color:#1B1F2A">快捷指令接入</b>'+
-      '<p>'+(IS_NATIVE?'快捷指令识别 / 语音解析完成后，把记录 JSON 做 Base64 编码，拼到 App 专属链接的 <code>d=</code> 后面再「打开 URL」，App 会自动弹出确认面板，确认后写入账本。':'快捷指令识别 / 语音解析完成后，把记录打包成 JSON，Base64 编码后拼到本页地址的 <code>#add=</code> 后面再「打开 URL」，本页会自动弹出确认面板，确认后写入账本。')+'</p>'+
+      '<p>'+(IS_NATIVE?'首页麦克风可直接语音转文字并预填账单。若使用快捷指令自动解析，可把记录 JSON 做 Base64 编码，拼到 App 专属链接的 <code>d=</code> 后面再「打开 URL」，App 会弹出确认面板。':'语音内容可先转成文字并预填账单；若使用快捷指令自动解析，可把记录打包成 JSON，Base64 编码后拼到本页地址的 <code>#add=</code> 后面再「打开 URL」，本页会弹出确认面板。')+'</p>'+
       '<div class="urltxt" id="baseurl">'+esc(shortcutHint())+'</div>'+
       '<button class="btn ghost" style="padding:9px;font-size:14px" onclick="copyBase()">复制接入前缀</button>'+
       '<p style="margin-top:10px">数据只存在本机（'+(IS_NATIVE?'App 内 localStorage':'浏览器 localStorage')+'），换设备或卸载前请先导出 JSON 备份。</p>'+
@@ -558,11 +566,12 @@ function delCat(i){
 /* ================= 表单：手动 / 编辑 ================= */
 function openAdd(preset){
   var p=preset||{};
-  formState={id:null,pending:false};
+  var presetType=p.type==='收入'?'收入':'支出';
+  formState={id:null,pending:false,source:p.source||'手动'};
   var d=p.date||todayDate(),t=p.time||nowHM();
   openSheet(
     '<div class="sheethead"><b>记一笔</b><button onclick="closeSheet()" style="font-size:20px;color:#9AA1B2">✕</button></div>'+
-    '<div class="typeswitch"><button id="ts_支出" class="on" onclick="setFormType(\'支出\')">支出</button><button id="ts_收入" onclick="setFormType(\'收入\')">收入</button></div>'+
+    '<div class="typeswitch"><button id="ts_支出" class="'+(presetType==='支出'?'on':'')+'" onclick="setFormType(\'支出\')">支出</button><button id="ts_收入" class="'+(presetType==='收入'?'on':'')+'" onclick="setFormType(\'收入\')">收入</button></div>'+
     '<div class="form">'+
       '<div class="frow"><label>金额</label><input id="f_amt" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="'+esc(p.amount||'')+'"></div>'+
       '<div class="frow"><label>分类</label><select id="f_cat" onchange="onCatChange()">'+catOptions(p.category||'餐饮')+'</select></div>'+
@@ -634,7 +643,7 @@ function saveForm(){
     category:document.getElementById('f_cat').value||'其他',
     subcategory:document.getElementById('f_sub').value||'',
     note:(document.getElementById('f_note').value||'').trim(),
-    source:formState.id?'手动':'手动',
+    source:formState.id?'手动':(formState.source||'手动'),
     account:document.getElementById('f_acc').value||'默认',
     created_at:new Date().toISOString()
   };
@@ -669,10 +678,216 @@ function delPending(id){
   save();openPending();render();
 }
 
-/* ================= 语音说明 ================= */
+/* ================= 语音记账 ================= */
+var voiceCtl={listening:false,starting:false,text:'',listener:null,plugin:null};
+function speechPlugin(){
+  if(!IS_NATIVE||!window.Capacitor||!window.Capacitor.Plugins)return null;
+  return window.Capacitor.Plugins.SpeechRecognition||null;
+}
 function openVoiceSheet(){
-  openSheet('<div class="sheethead"><b>语音记账</b><button onclick="closeSheet()" style="font-size:20px;color:#9AA1B2">✕</button></div>'+
-    '<div class="card" style="font-size:14px;color:#4A5063;margin-bottom:0">iPhone 浏览器不支持网页直接听写，语音记账走快捷指令「记账-语音」：<br>听写文本 → 大模型解析成 JSON → 打开本页 <code>#add=</code> 链接 → 这里自动弹出确认面板。<br><br>现在也可以点右下角「＋」手动记一笔。</div>');
+  var sp=speechPlugin();
+  voiceCtl.plugin=sp;
+  voiceCtl.text='';
+  voiceCtl.listening=false;
+  voiceCtl.starting=false;
+  if(!sp){
+    openSheet('<div class="sheethead"><b>语音记账</b><button onclick="closeSheet()" style="font-size:20px;color:#9AA1B2">✕</button></div>'+
+      '<div class="card voice-hint" style="margin-bottom:10px">当前安装包未包含原生语音组件。可先点「＋」手动记账，或使用快捷指令「记账-语音」：听写文本 → 解析成 JSON → 打开 <code>#add=</code> 链接确认入账。</div>'+
+      '<div class="voice-actions"><button class="btn primary" onclick="closeSheet();openAdd()">手动记一笔</button></div>');
+    return;
+  }
+  openSheet('<div class="sheethead"><b>语音记账</b><button onclick="cancelVoiceSheet()" style="font-size:20px;color:#9AA1B2">✕</button></div>'+
+    '<div class="voice-box">'+
+      '<div id="voiceMic" class="voice-mic" onclick="toggleVoiceRecognition()">🎤</div>'+
+      '<div id="voiceStatus" class="voice-hint" style="text-align:center;margin-bottom:8px">点一下麦克风，直接说“午饭十五元”“打车23块5”。</div>'+
+      '<div id="voiceText" class="voice-text">识别内容会显示在这里。</div>'+
+      '<div class="voice-actions">'+
+        '<button id="voiceFillBtn" class="btn primary" disabled onclick="fillVoiceResult()">填入账单</button>'+
+        '<button class="btn ghost" onclick="closeSheet();openAdd()">手动输入</button>'+
+      '</div>'+
+    '</div>');
+}
+function cancelVoiceSheet(){stopVoiceRecognition(false);closeSheet()}
+function voiceUpdate(){
+  var mic=document.getElementById('voiceMic'),st=document.getElementById('voiceStatus'),tx=document.getElementById('voiceText'),btn=document.getElementById('voiceFillBtn');
+  if(mic){mic.className='voice-mic'+(voiceCtl.listening?' listening':'');mic.textContent=voiceCtl.listening?'■':'🎤'}
+  if(st)st.textContent=voiceCtl.starting?'正在请求麦克风和语音权限…':(voiceCtl.listening?'正在听，说完后点“填入账单”。':'点麦克风开始，识别后可修改再保存。');
+  if(tx)tx.textContent=voiceCtl.text||'识别内容会显示在这里。';
+  if(btn)btn.disabled=!voiceCtl.text.trim();
+}
+function toggleVoiceRecognition(){
+  if(voiceCtl.listening){stopVoiceRecognition(false);return}
+  startVoiceRecognition();
+}
+function startVoiceRecognition(){
+  var sp=voiceCtl.plugin||speechPlugin();
+  if(!sp||voiceCtl.starting)return;
+  voiceCtl.plugin=sp;
+  voiceCtl.starting=true;voiceCtl.text='';voiceUpdate();
+  Promise.resolve(sp.checkPermissions?sp.checkPermissions():{speechRecognition:'prompt'}).then(function(p){
+    if(p&&p.speechRecognition==='granted')return true;
+    if(!sp.requestPermissions)return false;
+    return sp.requestPermissions().then(function(r){return r&&r.speechRecognition==='granted'});
+  }).then(function(granted){
+    if(!granted)throw new Error('没有获得麦克风或语音识别权限');
+    return sp.available?sp.available():{available:true};
+  }).then(function(av){
+    if(av&&av.available===false)throw new Error('这台 iPhone 当前不可用语音识别');
+    if(sp.removeAllListeners)return sp.removeAllListeners().catch(function(){});
+  }).then(function(){
+    if(sp.addListener){
+      return sp.addListener('partialResults',function(data){
+        var matches=data&&data.matches?data.matches:[];
+        var text=matches.filter(Boolean).join(' ').trim();
+        if(text){voiceCtl.text=text;voiceUpdate()}
+      }).then(function(h){voiceCtl.listener=h},function(){});
+    }
+  }).then(function(){
+    voiceCtl.starting=false;voiceCtl.listening=true;voiceUpdate();
+    return sp.start({language:'zh-CN',maxResults:5,partialResults:true,popup:false,prompt:'请说出金额、分类和备注'});
+  }).then(function(res){
+    if(res&&res.matches&&res.matches.length){voiceCtl.text=res.matches.filter(Boolean).join(' ');voiceUpdate()}
+  }).catch(function(e){
+    voiceCtl.starting=false;voiceCtl.listening=false;voiceUpdate();
+    toast((e&&e.message)?e.message:'语音启动失败，请检查系统权限');
+  });
+}
+function stopVoiceRecognition(fill){
+  var sp=voiceCtl.plugin;
+  voiceCtl.listening=false;voiceCtl.starting=false;
+  if(sp&&sp.stop){try{sp.stop().catch(function(){})}catch(e){}}
+  if(voiceCtl.listener&&voiceCtl.listener.remove){try{voiceCtl.listener.remove()}catch(e){}}
+  voiceCtl.listener=null;
+  if(fill)fillVoiceResult();else voiceUpdate();
+}
+function fillVoiceResult(){
+  var text=(voiceCtl.text||'').trim();
+  if(!text){toast('还没有识别到内容');return}
+  stopVoiceRecognition(false);
+  var preset=parseVoiceText(text);
+  closeSheet();
+  openAdd(preset);
+  if(preset.amount==null)toast('没听清金额，请在表单里补一下');
+}
+function cnIntToNumber(s){
+  if(!s)return null;
+  if(/^\d+$/.test(s))return parseInt(s,10);
+  var d={零:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+  var total=0,section=0,num=0,has=false;
+  for(var i=0;i<s.length;i++){
+    var ch=s[i];
+    if(d[ch]!==undefined){num=d[ch];has=true}
+    else if(ch==='十'){section+=(num||1)*10;num=0;has=true}
+    else if(ch==='百'){section+=(num||1)*100;num=0;has=true}
+    else if(ch==='千'){section+=(num||1)*1000;num=0;has=true}
+    else if(ch==='万'){total+=(section+num)*10000;section=0;num=0;has=true}
+  }
+  return has?total+section+num:null;
+}
+function cnAmount(s){
+  if(!s)return null;
+  if(/^[\d.]+$/.test(s))return parseFloat(s);
+  var parts=s.split('点'),integer=cnIntToNumber(parts[0]||'');
+  if(integer==null)return null;
+  if(parts[1]){
+    var dec='';
+    for(var i=0;i<parts[1].length;i++){
+      var ch=parts[1][i];
+      dec+=(/^\d$/.test(ch)?ch:({零:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9}[ch]||''));
+    }
+    return parseFloat(integer+'.'+(dec||'0'));
+  }
+  return integer;
+}
+function parseVoiceDate(text){
+  var now=new Date(),d=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(/前天/.test(text))d.setDate(d.getDate()-2);
+  else if(/昨天|昨晚/.test(text))d.setDate(d.getDate()-1);
+  else{
+    var m=text.match(/(\d{1,2})月(\d{1,2})[日号]/);
+    if(m){
+      var month=parseInt(m[1],10),day=parseInt(m[2],10),year=d.getFullYear();
+      if(month>d.getMonth()+2)year-=1;
+      d=new Date(year,month-1,day);
+    }
+  }
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+function parseVoiceCategory(text,type){
+  if(type==='收入')return {category:'其他',subcategory:''};
+  var rules=[
+    {category:'交通',subcategory:'打车',re:/打车|滴滴|出租|网约车|快车|专车/},
+    {category:'交通',subcategory:'公交地铁',re:/地铁|公交|乘车码|共享单车|骑行|哈啰|青桔/},
+    {category:'居住',subcategory:'房租',re:/房租|租金|押金/},
+    {category:'居住',subcategory:'水电',re:/水费|电费|燃气费|水电费/},
+    {category:'医疗健康',subcategory:'药品',re:/药|感冒|发烧|医院|诊所|体检/},
+    {category:'娱乐',subcategory:'',re:/电影|游戏|ktv|KTV|会员|视频|音乐|剧本杀/},
+    {category:'购物',subcategory:'美妆',re:/口红|面膜|化妆|护肤|香水/},
+    {category:'购物',subcategory:'数码',re:/手机|电脑|耳机|充电器|数码|键盘|鼠标/},
+    {category:'购物',subcategory:'服饰鞋包',re:/衣服|裤子|裙子|鞋|包|外套|T恤/},
+    {category:'购物',subcategory:'日用品',re:/纸巾|洗衣液|洗发水|沐浴露|牙膏|日用|收纳/},
+    {category:'生活用品',subcategory:'',re:/生活用品|超市|日用品|垃圾袋|清洁/},
+    {category:'母婴',subcategory:'',re:/奶粉|纸尿裤|母婴|宝宝/},
+    {category:'餐饮',subcategory:'饮品',re:/奶茶|咖啡|饮料|可乐|果汁|茶饮/},
+    {category:'餐饮',subcategory:'零食',re:/零食|水果|蛋糕|面包|小吃/},
+    {category:'餐饮',subcategory:'做饭食材',re:/买菜|猪肉|牛肉|鸡肉|鱼|鸡蛋|蔬菜|水果|食材|米|面|油/},
+    {category:'餐饮',subcategory:'正餐',re:/午饭|午饭|晚餐|早餐|午餐|晚餐|正餐|火锅|烧烤|外卖|饭|面|粉|饺子/},
+    {category:'餐饮',subcategory:'快餐',re:/快餐|饭团|猪脚饭|汉堡|炸鸡|盒饭/}
+  ];
+  for(var i=0;i<rules.length;i++)if(rules[i].re.test(text))return {category:rules[i].category,subcategory:rules[i].subcategory};
+  return {category:'其他',subcategory:''};
+}
+function voiceNote(text){
+  var n=text;
+  n=n.replace(/^(帮我|麻烦)?(记一笔|记账|记一下|录入|添加)/,'');
+  n=n.replace(/\d{1,4}年\d{1,2}月\d{1,2}[日号]?/g,'');
+  n=n.replace(/\d{1,2}月\d{1,2}[日号]?/g,'');
+  n=n.replace(/(?:上午|下午|晚上|早上|中午)?\s*\d{1,2}\s*[点:：]\s*\d{0,2}/g,'');
+  n=n.replace(/\d+(?:\.\d{1,2})?\s*(?:块钱|块|元|圆|毛|角|分)?/g,'');
+  n=n.replace(/[零一二两三四五六七八九十百千万]+(?:点[零一二两三四五六七八九]+)?\s*(?:块钱|块|元|圆|毛|角|分)(?:[零一二两三四五六七八九](?:毛|角)?)?/g,'');
+  n=n.replace(/(今天|今晚|昨天|昨晚|前天|上午|中午|下午|晚上|早上|花了|消费|支出|收入)/g,' ');
+  n=n.replace(/[，。！？、,.!?\s]+/g,' ').trim();
+  return n||text;
+}
+function parseVoiceText(raw){
+  var text=String(raw||'').replace(/\s+/g,' ').trim();
+  var type=/(收入|工资|报销|退款|返现|收到|收款|进账|红包|还钱)/.test(text)?'收入':'支出';
+  var amount=null,m;
+  m=text.match(/(\d+(?:\.\d{1,2})?)\s*(?:块钱|块|元|圆)(?:\s*(\d)\s*(?:毛|角)?)?/);
+  if(m){
+    amount=parseFloat(m[1]);
+    if(m[2]!==undefined)amount+=parseInt(m[2],10)/10;
+  }
+  if(amount==null){
+    m=text.match(/([零一二两三四五六七八九十百千万]+(?:点[零一二两三四五六七八九]+)?)\s*(?:块钱|块|元|圆)(?:\s*([零一二两三四五六七八九\d])(?:毛|角)?)?/);
+    if(m){
+      amount=cnAmount(m[1]);
+      if(m[2]!==undefined&&amount!=null)amount+=cnAmount(m[2])/10;
+    }
+  }
+  if(amount==null){
+    m=text.match(/([零一二两三四五六七八九十百千万]+(?:点[零一二两三四五六七八九]+)?)\s*(毛|角|分)/);
+    if(m){
+      amount=cnAmount(m[1]);
+      if(m[2]==='分')amount/=100;else amount/=10;
+    }
+  }
+  if(amount==null){
+    var stripped=text.replace(/\d{1,4}年\d{1,2}月\d{1,2}[日号]?/g,'').replace(/\d{1,2}月\d{1,2}[日号]?/g,'').replace(/(?:上午|下午|晚上|早上|中午)?\s*\d{1,2}\s*[点:：]\s*\d{0,2}/g,'').replace(/\d{1,2}[日号]/g,'');
+    m=stripped.match(/\d+(?:\.\d{1,2})?/);
+    if(m)amount=parseFloat(m[0]);
+  }
+  if(amount!=null&&(!isFinite(amount)||amount<=0))amount=null;
+  var cat=parseVoiceCategory(text,type);
+  return {
+    type:type,
+    amount:amount==null?'':round2(amount),
+    category:cat.category,
+    subcategory:cat.subcategory,
+    date:parseVoiceDate(text),
+    note:voiceNote(text),
+    source:'语音'
+  };
 }
 
 /* ================= 弹层 ================= */
@@ -685,7 +900,7 @@ function openSheet(html){
   if(on)formState.type=on.id.replace('ts_','');
   document.body.style.overflow='hidden';
 }
-function closeSheet(){document.getElementById('sheet').classList.add('hidden');document.getElementById('sheet').innerHTML='';document.body.style.overflow=''}
+function closeSheet(){try{if(voiceCtl&&voiceCtl.listening&&voiceCtl.plugin&&voiceCtl.plugin.stop)voiceCtl.plugin.stop().catch(function(){})}catch(e){}document.getElementById('sheet').classList.add('hidden');document.getElementById('sheet').innerHTML='';document.body.style.overflow=''}
 
 /* ================= 快捷指令接入（App 链接 / #add=） ================= */
 var IS_NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
