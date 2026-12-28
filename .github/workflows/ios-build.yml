@@ -1,0 +1,57 @@
+name: Build iOS IPA (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 同步网页资源并安装 Pods
+        run: npx cap sync ios
+
+      - name: 查看 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 编译（不签名）
+        run: |
+          set -o pipefail
+          cd ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+          APP_PATH="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH" || { echo "App.app 未生成"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry "$GITHUB_WORKSPACE/xiaozhangben-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/xiaozhangben-unsigned.ipa"
+
+      - name: 上传 ipa 成品
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaozhangben-unsigned-ipa
+          path: xiaozhangben-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

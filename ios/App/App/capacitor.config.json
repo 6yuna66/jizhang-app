@@ -1,0 +1,17 @@
+{
+	"appId": "com.xiaozhangben.ledger",
+	"appName": "记账",
+	"webDir": "www",
+	"loggingBehavior": "debug",
+	"ios": {
+		"contentInset": "never",
+		"scrollEnabled": true,
+		"allowsLinkPreview": false,
+		"backgroundColor": "#F2F4F9"
+	},
+	"packageClassList": [
+		"AppPlugin",
+		"FilesystemPlugin",
+		"SharePlugin"
+	]
+}
